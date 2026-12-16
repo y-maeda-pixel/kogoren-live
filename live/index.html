@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- 自動で作ったファイルです。直すときは golf-taikai-shiryo の src/LivePage.html を直してください -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>暫定成績</title>
+<style>
+  :root { --green: #1f6b45; --green-l: #e5f4e4; --bg: #f4f5f3; --line: #e1e4df; --text: #1f2421; --sub: #6b726d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; font-size: 15px; line-height: 1.5; }
+  header { background: var(--green); color: #fff; padding: 10px 14px; }
+  header small { display: block; font-size: 12px; opacity: .85; }
+  header strong { display: block; font-size: 17px; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 10px 40px; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 16px; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .tab.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .time { margin-left: auto; color: var(--sub); font-size: 13px; }
+  .reload { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; font-family: inherit; cursor: pointer; }
+  .note { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin-bottom: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  h3 { margin: 2px 4px 8px; font-size: 16px; }
+  h3 small { color: var(--sub); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 5px 3px; text-align: center; white-space: nowrap; }
+  th { background: #eef3ee; font-size: 12px; font-weight: 600; }
+  td.nm { text-align: left; font-weight: 600; }
+  td.sch { text-align: left; font-size: 12px; color: var(--sub); max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
+  td.tot { font-weight: 700; font-size: 16px; }
+  td.mk { color: var(--green); font-weight: 700; width: 1.6em; }
+  td.st { color: #b3261e; font-weight: 700; }
+  .u { text-decoration: underline; }
+  .msg { text-align: center; color: var(--sub); padding: 40px 10px; }
+  .legend { color: var(--sub); font-size: 12px; margin-top: 10px; }
+  /* 読み込みの進捗バー（大会運営システムと同じ見た目。2026-12-16 ようへいさん） */
+  #busyOverlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.75); z-index: 50; align-items: center; justify-content: center; }
+  #busyOverlay.on { display: flex; }
+  #busyOverlay .bbox { background: #fff; border: 2px solid var(--green); border-radius: 16px; padding: 22px 24px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.15); max-width: 92vw; }
+  #busyOverlay .bmsg { font-size: 18px; font-weight: 700; color: var(--green); }
+  #busyOverlay .bbar { width: min(520px, 78vw); height: 20px; margin: 16px auto 8px; background: var(--green-l); border-radius: 10px; overflow: hidden; border: 1px solid #cfe3d6; }
+  #busyOverlay .bfill { height: 100%; width: 0; background: linear-gradient(90deg, var(--green), #3a9a5e); border-radius: 10px; transition: width .25s linear; }
+  #busyOverlay .binfo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: min(520px, 78vw); margin: 0 auto; font-size: 13px; color: var(--sub); }
+  #busyOverlay .bpct { font-weight: 700; color: var(--green); font-size: 17px; }
+  #busyOverlay .bsub { font-size: 12px; color: var(--sub); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header><small>兵庫県高等学校・中学校ゴルフ連盟</small><strong id="title">暫定成績</strong></header>
+<main>
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+    <span class="time" id="time"></span>
+    <button class="reload" onclick="load(true)">更新</button>
+  </div>
+  <div class="note">暫定の成績です（確定前）。1分ごとに自動で新しくなります。</div>
+  <div id="body"></div>
+  <div id="busyOverlay"><div class="bbox"><div class="bmsg">成績を読み込んでいます…</div>
+    <div class="bbar"><div class="bfill"></div></div>
+    <div class="binfo"><span class="bpct">0%</span><span class="btime"></span></div>
+    <div class="bsub">しばらくお待ちください。画面は閉じないでください。</div></div></div>
+  <div class="legend" id="legend"></div>
+</main>
+<script>
+  var TOKEN = (new URLSearchParams(location.search).get('live') || '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(TOKEN)) TOKEN = '';
+  var data = null, cur = '';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  // 進捗バー：最初と［更新］のときだけ出す（1分ごとの自動更新では出さない）
+  var bar = null;
+  function barStart() {
+    var o = $('busyOverlay'), est = 10, t0 = Date.now();
+    var fill = o.querySelector('.bfill'), pct = o.querySelector('.bpct'), tm = o.querySelector('.btime');
+    fill.style.width = '0%';
+    var tick = function () {
+      var t = (Date.now() - t0) / 1000, p = Math.min(99, 100 * (1 - Math.exp(-2.3 * t / est))), left = Math.max(0, Math.round(est - t));
+      fill.style.width = p.toFixed(1) + '%'; pct.textContent = Math.floor(p) + '%';
+      tm.textContent = Math.floor(t) + '秒たちました' + (left > 0 ? '（あと' + left + '秒ほど）' : '（もう少しです）');
+    };
+    tick(); if (bar) clearInterval(bar); bar = setInterval(tick, 250);
+    o.classList.add('on');
+  }
+  function barEnd() {
+    if (!bar) return;
+    clearInterval(bar); bar = null;
+    var o = $('busyOverlay');
+    o.querySelector('.bfill').style.width = '100%'; o.querySelector('.bpct').textContent = '100%';
+    setTimeout(function () { if (!bar) o.classList.remove('on'); }, 400);
+  }
+  // 成績はページに埋め込んである（google.script.run は使わない）。新しくするときはページを読み込み直す
+  var PAYLOAD = null;
+  var API = 'https://script.google.com/macros/s/AKfycbzZRnfRyD72V-luBlhc7tKbiurETkUNsd6QEH20v0cAb60f92n_RUvC7KZ3BFaUmrLFjg/exec';
+  // 新しくするときは、ログインなしの受け口（doPost）に直接たずねる（クッキーを送らないので、ログイン中のアカウントに左右されない）
+  function refresh(showBar) {
+    if (!API || !TOKEN) { load(); return; }
+    if (showBar) barStart();
+    fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'liveData', args: [TOKEN] }), credentials: 'omit', redirect: 'follow' })
+      .then(function (res) { return res.json(); })
+      .then(function (j) { barEnd(); PAYLOAD = j.ok ? { ok: true, data: j.result } : { ok: false, error: j.error }; load(); })
+      .catch(function () { barEnd(); if (showBar) alertMsg('読み込めませんでした。しばらくしてから［更新］を押してください。'); });
+  }
+  function alertMsg(m) { var n = document.querySelector('.note'); if (n) n.textContent = m; }
+  function load(showBar) {
+    if (showBar) { refresh(true); return; }
+    if (!TOKEN) { $('body').innerHTML = '<div class="msg">この URL は使えません。</div>'; return; }
+    if (!PAYLOAD || !PAYLOAD.ok) {
+      $('body').innerHTML = '';
+      $('body').appendChild(el('div', { 'class': 'msg' }, (PAYLOAD && PAYLOAD.error) || '読み込めませんでした。'));
+      return;
+    }
+    var r = PAYLOAD.data;
+    data = r;
+    $('title').textContent = r.taikai + '　暫定成績';
+    document.title = r.taikai + ' 暫定成績';
+    $('time').textContent = r.time + ' 現在';
+    try { cur = sessionStorage.getItem('liveKubun') || cur; } catch (e) {}
+    if (!r.kubuns.some(function (k) { return k.kubun === cur; })) cur = r.kubuns.length ? r.kubuns[0].kubun : '';
+    render();
+  }
+  function render() {
+    var tabs = $('tabs'); tabs.innerHTML = '';
+    if (data.kubuns.length > 1) data.kubuns.forEach(function (k) {
+      var b = el('button', { 'class': 'tab' + (k.kubun === cur ? ' on' : '') }, k.kubun);
+      b.onclick = function () { cur = k.kubun; try { sessionStorage.setItem('liveKubun', cur); } catch (e) {} render(); };
+      tabs.appendChild(b);
+    });
+    var body = $('body'); body.innerHTML = '';
+    var k = data.kubuns.filter(function (x) { return x.kubun === cur; })[0];
+    if (!k) { body.appendChild(el('div', { 'class': 'msg' }, 'まだ成績がありません。')); return; }
+    var grid = el('div', { 'class': 'grid' });
+    var marks = {};
+    k.sides.forEach(function (s) {
+      var card = el('div', { 'class': 'card' });
+      var h = el('h3', {}, s.title);
+      h.appendChild(el('small', {}, s.done + ' / ' + s.count + '人'));
+      card.appendChild(h);
+      if (!s.rows.length) { card.appendChild(el('div', { 'class': 'msg', style: 'padding:16px' }, 'まだ成績がありません。')); grid.appendChild(card); return; }
+      var t = el('table'), tr = el('tr');
+      ['', '順位', '氏名', '学校', '学年', k.twoDay ? '1日目' : 'OUT', k.twoDay ? '2日目' : 'IN', 'TOTAL'].forEach(function (x) { tr.appendChild(el('th', {}, x)); });
+      t.appendChild(tr);
+      var prev = null;
+      s.rows.forEach(function (p) {
+        if (p.mark) marks[p.mark] = 1;
+        var r = el('tr');
+        r.appendChild(el('td', { 'class': 'mk' }, p.mark));
+        r.appendChild(el('td', {}, p.rank == null ? '' : (p.rank === prev ? '' : String(p.rank))));
+        if (p.rank != null) prev = p.rank;
+        r.appendChild(el('td', { 'class': 'nm' }, p.name));
+        r.appendChild(el('td', { 'class': 'sch', title: p.school }, p.school));
+        r.appendChild(el('td', {}, p.grade));
+        r.appendChild(el('td', { 'class': p.match && k.match === 'OUT' ? 'u' : '' }, p.out == null ? '' : String(p.out)));
+        r.appendChild(el('td', { 'class': p.match && k.match !== 'OUT' ? 'u' : '' }, p.inn == null ? '' : String(p.inn)));
+        r.appendChild(p.status ? el('td', { 'class': 'st' }, p.status) : el('td', { 'class': 'tot' }, p.total == null ? '' : String(p.total)));
+        t.appendChild(r);
+      });
+      card.appendChild(t);
+      grid.appendChild(card);
+    });
+    body.appendChild(grid);
+    var lg = [];
+    if (marks['◯']) lg.push('◯ 上位大会への進出');
+    if (marks['☆']) lg.push('☆ シード');
+    if (k.twoDay) lg.push('2日間の合計で順位（同スコアは2日目のスコアで比べる）');
+    else lg.push('下線 同スコアのマッチング（' + (k.match === 'OUT' ? 'OUT' : 'IN') + '）');
+    lg.push('DNS 欠場・WD 棄権・DQ 失格');
+    $('legend').textContent = lg.join('　');
+  }
+  if (PAYLOAD) load(false); else refresh(true);   // Google の外の入口ページ（PAYLOAD なし）は、すぐ受け口から読む
+  // 1分ごとに新しくする（見ていないタブでは止める）
+  setInterval(function () { if (!document.hidden) refresh(false); }, 60000);
+</script>
+</body>
+</html>

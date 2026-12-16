@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<!-- 自動で作ったファイルです。直すときは golf-taikai-shiryo の src/AttestPage.html を直してください -->
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>スコアカードの確認</title>
+<style>
+  :root { --green: #1f6b45; --green-l: #e5f4e4; --red: #b3261e; --red-l: #fbebeb; --yellow: #8a5a00; --yellow-l: #fdf1d6;
+    --bg: #f4f5f3; --card: #fff; --line: #e1e4df; --text: #1f2421; --sub: #6b726d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; font-size: 16px; line-height: 1.6; }
+  header { background: var(--green); color: #fff; padding: 10px 16px; }
+  header small { display: block; font-size: 12px; opacity: .85; }
+  header strong { display: block; font-size: 18px; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 120px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .muted { color: var(--sub); font-size: 14px; }
+  .btn { display: block; width: 100%; border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 12px;
+    padding: 14px; font-size: 17px; font-weight: 700; font-family: inherit; text-align: center; cursor: pointer; }
+  .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.big { padding: 22px 14px; font-size: 20px; }
+  .btn:disabled { opacity: .45; }
+  .row2 { display: flex; gap: 10px; }
+  .row2 .btn { flex: 1; }
+  input[type=password], input[type=text], select { width: 100%; font-size: 18px; padding: 10px; border: 1px solid #c9cec8; border-radius: 8px; font-family: inherit; background: #fff; }
+  .banner { border-radius: 12px; padding: 14px 16px; font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+  .banner.ok { background: var(--green-l); color: var(--green); border: 2px solid var(--green); }
+  .banner.ng { background: var(--red-l); color: var(--red); border: 2px solid var(--red); }
+  .banner.wait { background: #fff; color: var(--sub); border: 2px dashed var(--line); }
+  .banner small { display: block; font-size: 14px; font-weight: 400; }
+  .photo { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  .photo.zoom { width: 250%; max-width: none; }
+  .zoombox { overflow: auto; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
+  table.sc { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 6px; }
+  table.sc th, table.sc td { border: 1px solid var(--line); text-align: center; padding: 0; font-size: 13px; }
+  table.sc th { background: #f2f4f1; font-weight: 600; padding: 2px 0; }
+  table.sc td.par { color: var(--sub); font-size: 12px; }
+  table.sc input { width: 100%; border: 0; text-align: center; font-size: 18px; padding: 6px 0; font-family: inherit; background: transparent; }
+  table.sc td.bad { background: var(--red-l); }
+  table.sc td.bad input { color: var(--red); font-weight: 700; }
+  table.sc td.doubt { background: var(--yellow-l); }
+  table.sc td.sum { font-weight: 700; font-size: 16px; }
+  table.sc td.sum.bad { color: var(--red); }
+  ul.flags { margin: 10px 0 0; padding-left: 20px; font-size: 15px; }
+  ul.flags li.err { color: var(--red); font-weight: 700; }
+  ul.flags li.warn { color: var(--yellow); }
+  ul.flags li.info { color: var(--sub); }
+  .sig { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+  .sig input { width: 22px; height: 22px; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(244,245,243,.96); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .bottom .in { max-width: 640px; margin: 0 auto; }
+  .spin { width: 36px; height: 36px; border: 4px solid var(--line); border-top-color: var(--green); border-radius: 50%; animation: s 1s linear infinite; margin: 10px auto; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .hist { font-size: 14px; color: var(--sub); }
+  .hist div { border-top: 1px solid var(--line); padding: 4px 0; }
+  .hide { display: none !important; }
+  .err { color: var(--red); font-weight: 700; }
+  table.sc.tot th, table.sc.tot td { font-size: 16px; padding: 8px 0; }
+  table.sc.tot td.sum, table.sc.tot input { font-size: 22px; }
+  button.link { background: none; border: 0; color: var(--green, #1f6b45); text-decoration: underline; font-size: 14px; padding: 10px 0 0; font-family: inherit; }
+</style>
+</head>
+<body>
+<header><small>兵庫県高等学校・中学校ゴルフ連盟</small><strong id="title">アテスト確認</strong></header>
+<main>
+  <!-- パスワード -->
+  <div id="vLogin" class="card">
+    <p style="margin-top:0">本部から伝えられたパスワードを入れてください。</p>
+    <input type="password" id="pw" autocomplete="current-password" inputmode="text">
+    <p id="loginErr" class="err"></p>
+    <button class="btn primary" id="loginBtn" onclick="login()">開く</button>
+  </div>
+
+  <!-- 撮影 -->
+  <div id="vShot" class="hide">
+    <div id="okMsg" class="banner ok hide"></div>
+    <label class="btn primary big">📷 スコアカードを撮る
+      <input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
+    </label>
+    <p class="muted">カード1枚を、真上から・明るい所で・影や指がかからないように撮ってください。</p>
+    <div class="card hist" id="hist"><b>この端末で保存・確認したカード</b><div>まだありません</div></div>
+    <p class="muted" id="who"></p>
+  </div>
+
+  <!-- 読んでいる -->
+  <div id="vRead" class="hide">
+    <div class="banner wait">読んでいます…<small>10～30秒ほどかかります。そのままお待ちください。</small><div class="spin"></div></div>
+    <img id="readImg" class="photo">
+  </div>
+
+  <!-- 判定 -->
+  <div id="vResult" class="hide">
+    <div id="banner" class="banner"></div>
+    <div class="card">
+      <select id="player"></select>
+      <div id="cardNameBox" class="hide" style="margin-top:8px">
+        <div class="muted">組み合わせの選手に当てはまらないときは、カードの名前で記録します</div>
+        <input type="text" id="cardName" placeholder="カードの選手名">
+      </div>
+      <div id="sheet"></div>
+      <label class="sig"><input type="checkbox" id="sigP"> 選手の署名がある</label>
+      <label class="sig"><input type="checkbox" id="sigM"> マーカーの署名がある</label>
+      <ul class="flags" id="flags"></ul>
+    </div>
+    <p class="muted">写真を押すと大きくなります。数字が読み間違いのときは、表の数字を押して直せます。カードが間違っているときは、マーカーに直してもらって撮り直してください。</p>
+    <div class="zoombox"><img id="resImg" class="photo" onclick="this.classList.toggle('zoom')"></div>
+  </div>
+</main>
+<div class="bottom hide" id="bottom"><div class="in row2">
+  <button class="btn" onclick="retake()">撮り直す</button>
+  <button class="btn primary" id="saveBtn" onclick="save(false)">保存</button>
+</div></div>
+
+<script>
+  var TOKEN = (new URLSearchParams(location.search).get('t') || '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(TOKEN)) TOKEN = '';
+  window.ATTEST_API = 'https://script.google.com/macros/s/AKfycbzZRnfRyD72V-luBlhc7tKbiurETkUNsd6QEH20v0cAb60f92n_RUvC7KZ3BFaUmrLFjg/exec';
+  var S = { pw: '', info: null, card: null, photo: '', saving: false, showHoles: false };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function view(id) {
+    ['vLogin', 'vShot', 'vRead', 'vResult'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
+    $('bottom').classList.toggle('hide', id !== 'vResult');
+    window.scrollTo(0, 0);
+  }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function run(fn, args, ok, ng) {
+    // Google の外に置いた入口のページ（docs/attest）からは、裏でシステムの受け口（doPost）を呼ぶ。
+    // Google のログイン情報を送らないので、スマホに Google アカウントがいくつ入っていても開ける
+    if (window.ATTEST_API) {
+      fetch(window.ATTEST_API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
+        .then(function (res) { return res.json(); })
+        .then(function (j) { if (j && j.ok) ok(j.result); else ng(new Error((j && j.error) || 'うまくいきませんでした。もう一度押してください。')); },
+          function () { ng(new Error('通信できませんでした。電波のよい所でもう一度押してください。')); });
+      return;
+    }
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(ng);
+    r[fn].apply(r, args);
+  }
+
+  // ---- パスワード ----
+  function login(auto) {
+    var pw = auto ? (store('attestPw_' + TOKEN) || '') : $('pw').value.trim();
+    if (!TOKEN) { $('loginErr').textContent = 'このURLは使えません。本部にURLを送り直してもらってください。'; return; }
+    if (!pw && !auto) return;
+    $('loginBtn').disabled = true; $('loginErr').textContent = '';
+    run('attestLogin', [TOKEN, pw], function (r) {
+      $('loginBtn').disabled = false;
+      S.pw = pw; S.info = r; store('attestPw_' + TOKEN, pw);
+      $('title').textContent = r.taikai + (r.mode === 'check' ? '（確認だけ）' : '');
+      var free = r.mode === 'free';
+      $('saveBtn').textContent = free ? '次のカードを撮る' : r.mode === 'check' ? '確認済みにする' : '保存';
+      $('who').textContent = free ? '判定だけで、何も保存しません。' : r.person + ' さん用（' + r.until.replace(/-/g, '/') + ' まで）';
+      $('hist').classList.toggle('hide', free);
+      var sel = $('player');
+      sel.innerHTML = '';
+      sel.appendChild(el('option', { value: '' }, r.mode === 'check' ? '― 選手を選ぶ（いなければカードの名前で記録）―' : '― 選手を選ぶ ―'));
+      if (!r.players.length) sel.classList.add('hide');
+      r.players.forEach(function (p) { sel.appendChild(el('option', { value: p.key }, p.label)); });
+      view('vShot');
+    }, function (e) {
+      $('loginBtn').disabled = false;
+      if (!auto) $('loginErr').textContent = e.message;
+      else if (!/パスワード/.test(e.message)) $('loginErr').textContent = e.message;
+    });
+  }
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+
+  // ---- 撮影 ----
+  $('cam').onchange = function () {
+    var f = $('cam').files[0];
+    $('cam').value = '';
+    if (!f) return;
+    var img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      S.photo = c.toDataURL('image/jpeg', 0.8);
+      read(1);
+    };
+    img.onerror = function () { alert('写真を読めませんでした。もう一度撮ってください。'); };
+    img.src = URL.createObjectURL(f);
+  };
+
+  function read(attempt) {
+    $('okMsg').classList.add('hide');
+    $('readImg').src = S.photo;
+    view('vRead');
+    run('attestRead', [TOKEN, S.pw, S.photo.split(',')[1]], function (r) {
+      if (!r.cards.length) { showError('カードが見つかりませんでした。カード全体が入るように撮り直してください。'); return; }
+      S.card = r.cards[0];
+      S.card.many = r.cards.length > 1;
+      S.card.sigP = !!S.card.signature; S.card.sigM = !!S.card.markerSignature;
+      showResult();
+    }, function (e) {
+      // 混んでいるときは1回だけ自動でやり直す
+      if (attempt < 2 && /無料枠|混ん|時間/.test(e.message) && !/今日/.test(e.message)) { setTimeout(function () { read(attempt + 1); }, 8000); return; }
+      showError(e.message);
+    });
+  }
+
+  function showError(msg) {
+    S.card = null;
+    view('vResult');
+    $('banner').className = 'banner ng';
+    $('banner').innerHTML = '';
+    $('banner').appendChild(document.createTextNode('読めませんでした'));
+    $('banner').appendChild(el('small', {}, msg));
+    $('sheet').innerHTML = ''; $('flags').innerHTML = '';
+    $('resImg').src = S.photo;
+    $('saveBtn').disabled = true;
+  }
+
+  function retake() {
+    S.showHoles = false; view('vShot'); $('cam').click(); }
+
+  // ---- 判定 ----
+  function par() {
+    var p = S.info.players.filter(function (x) { return x.key === S.card.playerKey; })[0];
+    return S.info.par[(p && p.kubun) || '高校'] || [];
+  }
+
+  function sum(a, b) { var t = 0; for (var i = a; i < b; i++) { var v = S.card.scores[i]; if (v === null || v === undefined) return null; t += v; } return t; }
+
+  /** [{ level, text }] と、赤くするホール */
+  function problems() {
+    var c = S.card, pr = par(), list = [], bad = {};
+    var check = S.info.mode === 'check', free = S.info.mode === 'free';
+    if (!c.playerKey && !free) {
+      if (!check) list.push({ level: 'err', text: '選手がわかりません。上で選んでください。' });
+      else if (!c.cardName) list.push({ level: 'err', text: '選手を選ぶか、カードの名前を入れてください。' });
+      else if (S.info.players.length) list.push({ level: 'warn', text: '組み合わせの選手を選んでいないので、カードの名前「' + c.cardName + '」で記録します。' });
+    }
+    var blank = [], odd = [];
+    for (var i = 0; i < 18; i++) {
+      var v = c.scores[i];
+      if (v === null || v === undefined) { blank.push(i + 1); bad[i] = 1; }
+      else if (v < 1 || v > (Number(pr[i]) || 6) + 6) { odd.push(i + 1); bad[i] = 1; }
+    }
+    if (blank.length) list.push({ level: 'err', text: blank.join('・') + '番が空欄か、読めません。' });
+    if (odd.length) list.push({ level: 'err', text: odd.join('・') + '番の数がありえません。' });
+    var w = c.written, o = sum(0, 9), n = sum(9, 18);
+    bad.out = !w.out || (o !== null && o !== w.out);
+    bad.inn = !w.inn || (n !== null && n !== w.inn);
+    bad.total = !w.total || (o !== null && n !== null && o + n !== w.total) || (w.out && w.inn && w.out + w.inn !== w.total);
+    if (!w.out || !w.inn || !w.total) list.push({ level: 'err', text: 'OUT・IN・TOTAL の手書きがありません。マーカーに書いてもらってください。' });
+    else {
+      if (o !== null && o !== w.out) list.push({ level: 'err', text: '1～9番の合計は ' + o + ' ですが、OUT に ' + w.out + ' と書いてあります。' });
+      if (n !== null && n !== w.inn) list.push({ level: 'err', text: '10～18番の合計は ' + n + ' ですが、IN に ' + w.inn + ' と書いてあります。' });
+      if (w.out + w.inn !== w.total) list.push({ level: 'err', text: 'OUT ' + w.out + ' ＋ IN ' + w.inn + ' と TOTAL ' + w.total + ' が合いません。' });
+    }
+    if (!c.sigP) list.push({ level: 'err', text: '選手の署名がありません（ある場合は下のチェックを入れてください）。' });
+    if (!c.sigM) list.push({ level: 'err', text: 'マーカーの署名がありません（ある場合は下のチェックを入れてください）。' });
+    if (c.many) list.push({ level: 'warn', text: 'カードが2枚以上写っていたので、1枚目だけを読みました。1枚ずつ撮ってください。' });
+    c.flags.forEach(function (f) { if (!/選手がわかりません/.test(f.text) && !(check && /もう入って/.test(f.text))) list.push(f); });
+    if (c.doubts && c.doubts.length) list.push({ level: 'warn', text: 'AI が自信のないホール：' + c.doubts.join('・') + '番（黄色）。写真と見比べてください。' });
+    return { list: list, bad: bad };
+  }
+
+  function showResult() {
+    var c = S.card;
+    view('vResult');
+    $('resImg').src = S.photo; $('resImg').classList.remove('zoom');
+    $('player').value = c.playerKey || '';
+    c.cardName = c.cardName || c.handwritten || c.printed || '';
+    $('cardName').value = c.cardName;
+    $('sigP').checked = c.sigP; $('sigM').checked = c.sigM;
+    drawSheet();
+  }
+
+  $('player').onchange = function () {
+    S.card.playerKey = $('player').value;
+    S.card.flags = S.card.flags.filter(function (f) { return !/選手|スタート|もう入って|複数/.test(f.text); });
+    drawSheet();
+  };
+  $('cardName').oninput = function () { S.card.cardName = $('cardName').value.trim(); drawSheet(); };
+  $('sigP').onchange = function () { S.card.sigP = $('sigP').checked; drawSheet(); };
+  $('sigM').onchange = function () { S.card.sigM = $('sigM').checked; drawSheet(); };
+
+  function numInput(v, onchange) {
+    var i = el('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*' });
+    i.value = v ? String(v) : '';
+    i.onchange = function () {
+      var s = i.value.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '');
+      onchange(s ? Number(s) : null);
+    };
+    return i;
+  }
+
+  function drawSheet() {
+    var c = S.card, pr = par(), p = problems();
+    var box = $('sheet'); box.innerHTML = '';
+    var doubts = {}; (c.doubts || []).forEach(function (h) { doubts[h - 1] = 1; });
+    // 確認のみ（試合なし）：合計だけを見せる。読み間違いを直すときだけ 1～18番を開く
+    if (S.info.mode === 'free') {
+      var so = sum(0, 9), si = sum(9, 18);
+      var ft = el('table', { 'class': 'sc tot' });
+      var fh = el('tr'); ['', 'ホールの計', '手書き'].forEach(function (x) { fh.appendChild(el('th', {}, x)); });
+      ft.appendChild(fh);
+      [['OUT', so, 'out'], ['IN', si, 'inn'], ['TOTAL', so !== null && si !== null ? so + si : null, 'total']].forEach(function (r) {
+        var tr = el('tr');
+        tr.appendChild(el('th', {}, r[0]));
+        tr.appendChild(el('td', { 'class': 'sum' }, r[1] !== null ? String(r[1]) : '―'));
+        var td = el('td', { 'class': 'sum' + (p.bad[r[2]] ? ' bad' : '') });
+        td.appendChild(numInput(c.written[r[2]], function (v) { c.written[r[2]] = v || 0; drawSheet(); }));
+        tr.appendChild(td);
+        ft.appendChild(tr);
+      });
+      box.appendChild(ft);
+      var tg = el('button', { 'class': 'link', type: 'button' }, S.showHoles ? '1～18番を閉じる' : '1～18番を見る（読み間違いを直すとき）');
+      tg.onclick = function () { S.showHoles = !S.showHoles; drawSheet(); };
+      box.appendChild(tg);
+      if (!S.showHoles) { drawFlags(c, p); return; }
+    }
+    [[0, 'OUT', 'out'], [9, 'IN', 'inn']].forEach(function (half) {
+      var t = el('table', { 'class': 'sc' });
+      var h = el('tr'), pa = el('tr'), sc = el('tr');
+      for (var i = half[0]; i < half[0] + 9; i++) {
+        h.appendChild(el('th', {}, String(i + 1)));
+        pa.appendChild(el('td', { 'class': 'par' }, pr[i] ? String(pr[i]) : ''));
+        var td = el('td', { 'class': p.bad[i] ? 'bad' : (doubts[i] ? 'doubt' : '') });
+        td.appendChild(numInput(c.scores[i], (function (k) { return function (v) { c.scores[k] = v; delete doubts[k]; c.doubts = (c.doubts || []).filter(function (x) { return x !== k + 1; }); drawSheet(); }; })(i)));
+        sc.appendChild(td);
+      }
+      h.appendChild(el('th', {}, half[1]));
+      pa.appendChild(el('td', { 'class': 'par' }, ''));
+      var wtd = el('td', { 'class': 'sum' + (p.bad[half[2]] ? ' bad' : '') });
+      wtd.appendChild(numInput(c.written[half[2]], function (v) { c.written[half[2]] = v || 0; drawSheet(); }));
+      sc.appendChild(wtd);
+      t.appendChild(h); t.appendChild(pa); t.appendChild(sc);
+      box.appendChild(t);
+    });
+    if (S.info.mode === 'free') { drawFlags(c, p); return; }
+    var tt = el('table', { 'class': 'sc' });
+    var o = sum(0, 9), n = sum(9, 18);
+    var tr1 = el('tr'); ['18ホールの合計', '手書きの TOTAL'].forEach(function (x) { tr1.appendChild(el('th', {}, x)); });
+    var tr2 = el('tr');
+    tr2.appendChild(el('td', { 'class': 'sum' }, o !== null && n !== null ? String(o + n) : '―'));
+    var ttd = el('td', { 'class': 'sum' + (p.bad.total ? ' bad' : '') });
+    ttd.appendChild(numInput(c.written.total, function (v) { c.written.total = v || 0; drawSheet(); }));
+    tr2.appendChild(ttd);
+    tt.appendChild(tr1); tt.appendChild(tr2);
+    box.appendChild(tt);
+    drawFlags(c, p);
+  }
+
+  function drawFlags(c, p) {
+    var o = sum(0, 9), n = sum(9, 18);
+    $('cardNameBox').classList.toggle('hide', !(S.info.mode === 'check' && !c.playerKey));
+    var fl = $('flags'); fl.innerHTML = '';
+    p.list.forEach(function (f) { fl.appendChild(el('li', { 'class': f.level }, f.text)); });
+    var ng = p.list.some(function (f) { return f.level === 'err'; });
+    var b = $('banner'); b.innerHTML = '';
+    b.className = 'banner ' + (ng ? 'ng' : 'ok');
+    var pl = S.info.players.filter(function (x) { return x.key === c.playerKey; })[0];
+    b.appendChild(document.createTextNode(ng ? '直してください' : '問題ありません'));
+    b.appendChild(el('small', {}, (pl ? pl.label : (S.info.mode !== 'score' && (c.cardName || c.printed) ? (c.cardName || c.printed) + '（カードの名前）' : '選手未定')) + (o !== null && n !== null ? '　OUT ' + o + '・IN ' + n + '・TOTAL ' + (o + n) : '')));
+    // 確認のみ（試合なし）：保存はしないので、いつでも次のカードへ
+    $('saveBtn').disabled = S.info.mode === 'free' ? false : ng;
+  }
+
+  // ---- 保存 ----
+  function save(overwrite) {
+    if (S.info && S.info.mode === 'free') { retake(); return; }
+    if (S.saving || !S.card) return;
+    var label = S.info.mode === 'check' ? '確認済みにする' : '保存';
+    S.saving = true; $('saveBtn').disabled = true; $('saveBtn').textContent = label + '…';
+    var done = function () { S.saving = false; $('saveBtn').textContent = label; };
+    run('attestSave', [TOKEN, S.pw, { playerKey: S.card.playerKey, scores: S.card.scores, overwrite: overwrite, cardName: S.card.cardName || '', startLabel: S.card.startLabel || '' }, S.photo.split(',')[1]], function (r) {
+      done();
+      if (r.exists) {
+        if (window.confirm(S.info.mode === 'check' ? 'この選手はもう確認済みです（TOTAL ' + r.total + '）。この写真で確認し直しますか？' : 'この選手のスコアはもう入っています（TOTAL ' + r.total + '）。上書きしますか？')) save(true);
+        else drawSheet();
+        return;
+      }
+      var h = $('hist');
+      if (h.children.length === 2 && /まだ/.test(h.children[1].textContent)) h.removeChild(h.children[1]);
+      var now = new Date();
+      h.insertBefore(el('div', {}, ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + '　' + r.message), h.children[1] || null);
+      S.card = null;
+      view('vShot');
+      $('okMsg').textContent = '✓ ' + r.message;
+      $('okMsg').classList.remove('hide');
+    }, function (e) { done(); drawSheet(); alert(e.message); });
+  }
+
+  // パスワードを覚えていればそれで、無ければ「パスワードなし」で入れるか試す
+  if (TOKEN) login(true);
+</script>
+</body>
+</html>
