@@ -105,9 +105,13 @@
     if (!API || !TOKEN) { load(); return; }
     if (showBar) barStart();
     fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'liveData', args: [TOKEN] }), credentials: 'omit', redirect: 'follow' })
-      .then(function (res) { return res.json(); })
+      .then(function (res) {
+        return res.text().then(function (t) {
+          try { return JSON.parse(t); } catch (e) { throw new Error('受け口の答えが読めません（HTTP ' + res.status + '）: ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)); }
+        });
+      })
       .then(function (j) { barEnd(); PAYLOAD = j.ok ? { ok: true, data: j.result } : { ok: false, error: j.error }; load(); })
-      .catch(function () { barEnd(); if (showBar) alertMsg('読み込めませんでした。しばらくしてから［更新］を押してください。'); });
+      .catch(function (e) { barEnd(); if (showBar || !data) alertMsg('読み込めませんでした。しばらくしてから［更新］を押してください。（' + ((e && e.message) || e) + '）'); });
   }
   function alertMsg(m) { var n = document.querySelector('.note'); if (n) n.textContent = m; }
   function load(showBar) {
