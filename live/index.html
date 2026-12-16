@@ -174,6 +174,7 @@
     var lg = [];
     if (marks['◯']) lg.push('◯ 上位大会への進出');
     if (marks['☆']) lg.push('☆ シード');
+    if (k.day1Only) lg.unshift('1日目の順位（2日目のスコアが入ると2日間の合計の順位になります）');
     if (k.twoDay) lg.push('2日間の合計で順位（同スコアは2日目のスコアで比べる）');
     else lg.push('下線 同スコアのマッチング（' + (k.match === 'OUT' ? 'OUT' : 'IN') + '）');
     lg.push('DNS 欠場・WD 棄権・DQ 失格');
