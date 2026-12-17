@@ -23,6 +23,11 @@
   h3 .left.done { color: var(--green); background: var(--green-l); }
   .tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 16px; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
   .tab.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .days { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .days:empty { display: none; }
+  .day { border: none; border-right: 1px solid var(--line); background: #fff; padding: 6px 14px; font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; color: var(--green); }
+  .day:last-child { border-right: none; }
+  .day.on { background: var(--green); color: #fff; }
   .time { margin-left: auto; color: var(--sub); font-size: 13px; }
   .reload { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 14px; font-family: inherit; cursor: pointer; }
   .note { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin-bottom: 10px; }
@@ -58,6 +63,7 @@
 <main>
   <div class="bar">
     <div class="tabs" id="tabs"></div>
+    <div class="days" id="days"></div>
     <span class="time" id="time"></span>
     <button class="reload" onclick="load(true)">更新</button>
   </div>
@@ -72,7 +78,10 @@
 <script>
   var TOKEN = (new URLSearchParams(location.search).get('live') || '').toLowerCase();
   if (!/^[0-9a-f]{32}$/.test(TOKEN)) TOKEN = '';
-  var data = null, cur = '';
+  var data = null, cur = '', day = '';
+  /** 2日競技は「1日目・2日目・合計」を切り替える（2026-12-17 ようへいさん）。day が空なら、2日目が始まるまで1日目、始まったら合計 */
+  function viewOf(k) { return k.twoDay && k.views ? (day && k.views[day] ? day : String(k.defView)) : ''; }
+  function sidesOf(k) { var v = viewOf(k); return v ? k.views[v] : k.sides; }
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs, text) {
     var e = document.createElement(tag);
@@ -131,14 +140,19 @@
     $('title').textContent = r.taikai + '　暫定成績';
     document.title = r.taikai + ' 暫定成績';
     $('time').textContent = r.time + ' 現在';
-    try { cur = sessionStorage.getItem('liveShubetsu') || cur; } catch (e) {}
+    try { cur = sessionStorage.getItem('liveShubetsu') || cur; day = sessionStorage.getItem('liveDay') || day; } catch (e) {}
     render();
   }
   /** 種別（高校男子・高校女子・中学男子・中学女子）のタブ。選手のいない種別は出さない（2026-12-16 ようへいさん：タブで種別の成績） */
   function tabList() {
     var out = [];
     data.kubuns.forEach(function (k) {
-      k.sides.forEach(function (s) { if (s.count) out.push({ id: s.shubetsu || s.title, k: k, s: s }); });
+      var base = k.views ? k.views.sum : k.sides, now = sidesOf(k);
+      base.forEach(function (b) {
+        if (!b.count) return;
+        var s = now.filter(function (c) { return c.shubetsu === b.shubetsu; })[0] || b;
+        out.push({ id: b.shubetsu || b.title, k: k, s: s });
+      });
     });
     return out;
   }
@@ -156,13 +170,21 @@
       b.onclick = function () { cur = x.id; try { sessionStorage.setItem('liveShubetsu', cur); } catch (e) {} render(); };
       tabs.appendChild(b);
     });
-    var body = $('body'); body.innerHTML = '';
     var x = list.filter(function (t) { return t.id === cur; })[0];
+    var days = $('days'); days.innerHTML = '';
+    if (x && x.k.twoDay && x.k.views) {
+      [['1', '1日目'], ['2', '2日目'], ['sum', '合計']].forEach(function (d) {
+        var b = el('button', { 'class': 'day' + (viewOf(x.k) === d[0] ? ' on' : '') }, d[1]);
+        b.onclick = function () { day = d[0]; try { sessionStorage.setItem('liveDay', day); } catch (e) {} render(); };
+        days.appendChild(b);
+      });
+    }
+    var body = $('body'); body.innerHTML = '';
     if (!x) { body.appendChild(el('div', { 'class': 'msg' }, 'まだ成績がありません。')); $('legend').textContent = ''; return; }
-    var k = x.k, s = x.s;
+    var k = x.k, s = x.s, vw = viewOf(k);
     var marks = {};
     var card = el('div', { 'class': 'card' });
-    var h = el('h3', {}, s.title);
+    var h = el('h3', {}, s.title + (vw === '1' ? '（1日目）' : vw === '2' ? '（2日目）' : vw === 'sum' ? '（2日間の合計）' : ''));
     h.appendChild(el('small', {}, s.done + ' / ' + s.count + '人'));
     h.appendChild(el('span', { 'class': 'left' + (s.leftPlayers ? '' : ' done') }, leftText(s)));
     card.appendChild(h);
@@ -170,7 +192,7 @@
       card.appendChild(el('div', { 'class': 'msg', style: 'padding:16px' }, 'まだ成績がありません。'));
     } else {
       var t = el('table'), tr = el('tr');
-      ['', '順位', '氏名', '学校', '学年', k.twoDay ? '1日目' : 'OUT', k.twoDay ? '2日目' : 'IN', 'TOTAL'].forEach(function (c) { tr.appendChild(el('th', {}, c)); });
+      ['', '順位', '氏名', '学校', '学年', vw === 'sum' ? '1日目' : 'OUT', vw === 'sum' ? '2日目' : 'IN', 'TOTAL'].forEach(function (c) { tr.appendChild(el('th', {}, c)); });
       t.appendChild(tr);
       var prev = null;
       s.rows.forEach(function (p) {
@@ -193,8 +215,7 @@
     var lg = [];
     if (marks['◯']) lg.push('◯ 上位大会への進出');
     if (marks['☆']) lg.push('☆ シード');
-    if (k.day1Only) lg.unshift('1日目の順位（2日目のスコアが入ると2日間の合計の順位になります）');
-    if (k.twoDay) lg.push('2日間の合計で順位（同スコアは2日目のスコアで比べる）');
+    if (vw === 'sum') lg.push('2日間の合計で順位（同スコアは2日目のスコアで比べる）');
     else lg.push('下線 同スコアのマッチング（' + (k.match === 'OUT' ? 'OUT' : 'IN') + '）');
     lg.push('DNS 欠場・WD 棄権・DQ 失格');
     $('legend').textContent = lg.join('　');
